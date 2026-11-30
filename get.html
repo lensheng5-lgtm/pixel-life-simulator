@@ -12,7 +12,8 @@
   .brand { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
   .mark { width:44px; height:52px; display:grid; place-items:center; border:1px solid var(--ink); color:var(--oxblood); font-family:Georgia,serif; font-size:26px; }
   h1 { font-size:22px; margin:0; letter-spacing:.02em; }
-  .sub { color:var(--muted); font-size:13px; margin:4px 0 26px; }
+  .sub { color:var(--muted); font-size:13px; margin:4px 0 22px; }
+  .hint { display:none; border-left:3px solid var(--ochre); background:#f2ecd9; padding:10px 12px; font-size:13px; line-height:1.6; margin-bottom:16px; }
   .card { border:1px solid var(--rule); background:#f8f8f3; padding:20px; margin-bottom:14px; }
   .card h2 { font-size:15px; margin:0 0 6px; }
   .card p { margin:0 0 14px; font-size:13px; line-height:1.6; color:var(--muted); }
@@ -33,23 +34,47 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="hint" id="hint"></div>
+
+  <div class="card" id="androidCard">
     <h2>安卓手机</h2>
-    <p>下载安装包（217 KB，离线可用）。安装时若提示「未验证开发者」，点「继续安装」即可。</p>
-    <a class="btn primary" href="law-study-workbench.apk" download>下载安卓安装包 (.apk)</a>
+    <p>下载安装包（217 KB，装完可离线用）。安装时若提示「未验证开发者」，点「继续安装」即可。</p>
+    <a class="btn ghost" id="apkBtn" href="law-study-workbench.apk" download>下载安卓安装包 (.apk)</a>
   </div>
 
-  <div class="card">
+  <div class="card" id="webCard">
     <h2>苹果手机 / 不想装包</h2>
     <p>直接用网页版，Safari 打开后点「分享 → 添加到主屏幕」，桌面就有图标，可离线使用。</p>
-    <a class="btn ghost" href="law-study-workbench.html">打开网页版</a>
+    <a class="btn ghost" id="webBtn" href="law-study-workbench.html">打开网页版</a>
   </div>
 
   <div class="note">
     · 学习记录保存在各自手机本地，互不影响<br>
     · 导出备份在「设置 → 导出备份」，会存到手机下载目录<br>
-    · 页面底部有版权与免责声明
+    · 若在微信里打不开下载，请点右上角「···」→ 在浏览器打开
   </div>
 </div>
+<script>
+(function () {
+  var ua = navigator.userAgent || "";
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/.test(ua);
+  var hint = document.getElementById("hint");
+  var androidCard = document.getElementById("androidCard");
+  var apkBtn = document.getElementById("apkBtn");
+  var webBtn = document.getElementById("webBtn");
+
+  if (isIOS) {
+    androidCard.style.display = "none";
+    webBtn.className = "btn primary";
+    hint.style.display = "block";
+    hint.textContent = "检测到你用的是 iPhone：iPhone 装不了安卓安装包，请点下面「打开网页版」，再用 Safari 的分享按钮 → 添加到主屏幕，就是一个桌面 App。";
+  } else if (isAndroid) {
+    apkBtn.className = "btn primary";
+    hint.style.display = "block";
+    hint.textContent = "检测到安卓手机：点下面「下载安卓安装包」，装好后可离线使用；不想装包也可以直接用网页版。";
+  }
+})();
+</script>
 </body>
 </html>
