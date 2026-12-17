@@ -2576,6 +2576,87 @@ function investigateOfficial(id){
   }
 }
 
+function openDeptNomination(key){
+  const d=DEPARTMENTS.find(x=>x.key===key); if(!d) return;
+  if((state.cooldowns.appoint||0)>0){toast(`干部任免还在冷却中（剩 ${state.cooldowns.appoint} 个月）`,'warn');return;}
+  const curId=state.appointments[key]||null;
+  const cur=curId?state.officials.find(o=>o.id===curId):null;
+  const pool=state.officials.filter(o=>!o.isPlayer&&!o.suspended&&o.id!==curId)
+    .sort((a,b)=>((b.competence||0)+(b.loyalty||0))-((a.competence||0)+(a.loyalty||0)));
+  if(!pool.length && !cur){toast('暂无可任命的干部','warn');return;}
+  currentEvent=null;
+  const card=document.getElementById('modalCard');
+  card.innerHTML=`
+    <div class="kind">${esc(committeeTitle())} · 局办负责人任免</div>
+    <h3>${esc(d.label)}负责人任免</h3>
+    <p>现任：<b>${esc(cur?cur.name:'空缺')}</b>。请选择拟任人选（或免去现职），提交${esc(committeeTitle())}表决，过半数赞成即通过。</p>
+    ${pool.map(o=>`<button class="choice" onclick="confirmDeptNomination('${key}','${esc(o.id)}')"><b>${esc(o.name)} · ${esc(FACTION[o.faction]||o.faction||'')}</b><span>能力 ${o.competence} · 忠诚 ${o.loyalty} · 腐败倾向 ${o.corruptionTendency} · ${o.age}岁${o.roleName?' · 现任'+esc(o.roleName):''}</span></button>`).join('')}
+    ${cur?`<button class="choice" onclick="confirmDeptNomination('${key}','')"><b>免去现职，暂时空缺</b><span>提交常委会表决免职案</span></button>`:''}
+    <button class="btn ghost block" onclick="closeModal()">取消</button>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+function confirmDeptNomination(key,cid){
+  const d=DEPARTMENTS.find(x=>x.key===key); if(!d) return;
+  const candidate=cid?state.officials.find(o=>o.id===cid):null;
+  const curId=state.appointments[key]||null;
+  const cur=curId?state.officials.find(o=>o.id===curId):null;
+  if(cid && !candidate){toast('找不到这名干部','warn');return;}
+  if(candidate && candidate.id===curId){toast('已经是该局办负责人','info');return;}
+  const members=getCommitteeMembers(state).map(c=>c.official);
+  const votes=[]; let yes=0;
+  members.forEach(o=>{
+    let isYes;
+    if(o.isPlayer) isYes=true;
+    else{
+      let p=0.50 + (state.unity-50)*0.002 + (Number(o.loyalty||5)/10)*0.12;
+      if(candidate){
+        p += ((candidate.competence||5)-5)*0.025 + ((o.faction===candidate.faction)?0.10:-0.05) - ((candidate.corruptionTendency||2)-2)*0.04;
+      } else { p += 0.05; }
+      p -= (state.corruption-30)*0.001;
+      p=clamp(p,0.2,0.95);
+      isYes=Math.random()<p;
+    }
+    if(isYes) yes++;
+    votes.push({name:o.name, role:o.roleName, isPlayer:!!o.isPlayer, isYes});
+  });
+  const pass=yes>=Math.floor(members.length/2)+1;
+  let text='';
+  if(pass){
+    if(candidate){
+      const otherKeys=Object.keys(state.appointments||{}).filter(k=>k!==key && state.appointments[k]===candidate.id);
+      otherKeys.forEach(k=>{ delete state.appointments[k]; });
+      state.appointments[key]=candidate.id;
+      const otherNames=otherKeys.map(k=>{const dd=DEPARTMENTS.find(x=>x.key===k);return dd?dd.label:k;});
+      text=`常委会表决通过，任命${candidate.name}为${d.label}负责人${cur?`，原负责人${cur.name}不再担任`:''}${otherNames.length?`（同时免去其${otherNames.join('、')}负责人职务）`:''}。`;
+    } else {
+      if(curId) delete state.appointments[key];
+      text=`常委会表决通过，免去${cur?cur.name:'现任'}的${d.label}负责人职务，暂时空缺。`;
+    }
+    state.unity=clamp(state.unity+1,0,100);
+    state.merit=clamp(state.merit+0.5,0,100);
+  } else {
+    state.unity=clamp(state.unity-1,0,100);
+    text=candidate?`常委会表决未通过，${candidate.name}的任职提名被否决。`:`常委会未通过免职案，现负责人继续履职。`;
+  }
+  state.cooldowns.appoint=1;
+  state.meetingCount=(state.meetingCount||0)+1;
+  state.meetingLog.unshift({time:`${state.year}年${state.month}月`, title:`${d.label}负责人任免`, yes, no:members.length-yes, pass});
+  if(state.meetingLog.length>6) state.meetingLog.pop();
+  addLog(`【${committeeTitle()}·局办任免】${text}（${yes} 票赞成、${members.length-yes} 票反对）`,pass?'success':'warn');
+  clampAll(); render(); saveLocal();
+  const card=document.getElementById('modalCard');
+  card.innerHTML=`
+    <div class="kind">${esc(committeeTitle())} · 局办任免表决结果</div>
+    <h3>${esc(d.label)}负责人任免</h3>
+    <p>${esc(text)}</p>
+    <div style="margin:8px 0">
+      ${votes.map(v=>`<div class="kv"><span>${esc(v.name)}${v.isPlayer?'（你）':''} · ${esc(v.role||'')}</span><b style="color:${v.isYes?'var(--green)':'var(--red2)'}">${v.isYes?'赞成':'反对'}</b></div>`).join('')}
+    </div>
+    <div class="alert ${pass?'good':'warn'}">表决结果：${yes} 票赞成，${members.length-yes} 票反对，${pass?'通过':'未通过'}。</div>
+    <button class="btn block" onclick="closeModal();render()">确定</button>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
 function renderPeople(){
   const committeeMembers = getCommitteeMembers(state);
   const committeeHtml = committeeMembers.map((c,idx)=>{
@@ -2594,15 +2675,10 @@ function renderPeople(){
   const ce=committeeEffects(state);
 
   const deptHtml = DEPARTMENTS.map(d=>{
-    const cur = state.appointments[d.key]||'';
-    const options = state.officials.filter(o=>!o.suspended).map(o=>`<option value="${esc(o.id)}" ${o.id===cur?'selected':''}>${esc(o.name)}（能${o.competence}/忠${o.loyalty}）</option>`).join('');
     const head = getOfficialByAppt(d.key);
     return `<div class="dept">
-      <label>${d.label} ${head?`· 现任 ${esc(head.name)}（能力 ${head.competence}）`:''}</label>
-      <select onchange="changeAppointment('${d.key}',this.value)">
-        <option value="" ${cur===''?'selected':''}>未任命</option>
-        ${options}
-      </select>
+      <label>${d.label} ${head?`· 现任 ${esc(head.name)}（能${head.competence}/忠${head.loyalty}）`:'· 空缺'}</label>
+      <button class="btn small ghost" style="width:100%" onclick="openDeptNomination('${d.key}')">提请常委会任免</button>
       <div class="eff">${d.effect}</div>
     </div>`;
   }).join('');
@@ -2674,7 +2750,7 @@ function renderPeople(){
       }).join('')}</div>
     </div>
     <div class="card">
-      <h2 class="sec">局办负责人任命</h2>
+      <h2 class="sec">局办负责人任免（需常委会表决）</h2>
       <div class="dept-grid">${deptHtml}</div>
     </div>
     <div class="card">
