@@ -2576,6 +2576,68 @@ function investigateOfficial(id){
   }
 }
 
+function deptEffectPreview(key,o){
+  if(!o) return '空缺（无加成）';
+  const c=(o.competence||5)-5, l=(o.loyalty||6)-6;
+  const sg=(v,d=1)=>(v>=0?'+':'')+Number(v).toFixed(d);
+  switch(key){
+    case 'finance': return `月度支出约 ${sg(-c*1.0,1)}%`;
+    case 'education': return `教育目标 ${sg(c*2,1)}`;
+    case 'health': return `医疗目标 ${sg(c*2,1)}`;
+    case 'publicSecurity': return `治安目标 ${sg(c*2,1)} · 督察风险 ${sg(-c*0.2,2)}`;
+    case 'construction': return `工程成本约 ${sg(-c*2,1)}%`;
+    case 'market': return `财政收入约 ${sg(c*0.6,1)}%`;
+    case 'ndrc': return `GDP增速 ${sg(c*0.05,2)}%`;
+    case 'resources': return `土地出让收入 ${sg(c*3,1)}%`;
+    case 'transport': return `交通与幸福 ${sg(c*1.2,1)}`;
+    case 'sasac': return `国资运营效率 ${sg(c*1.0,1)}`;
+    case 'civil': return `幸福目标 ${sg(c*2,1)}`;
+    case 'personnel': return `班子团结 ${sg(c*2,1)}`;
+  }
+  return `综合效率 ${sg(c*1,1)}`;
+}
+function deptVoteChance(key,cid){
+  const members=getCommitteeMembers(state).map(c=>c.official);
+  const candidate=cid?state.officials.find(o=>o.id===cid):null;
+  let yesSum=0;
+  members.forEach(o=>{
+    if(o.isPlayer){ yesSum+=1; return; }
+    let p=0.50 + (state.unity-50)*0.002 + (Number(o.loyalty||5)/10)*0.12;
+    if(candidate){
+      p += ((candidate.competence||5)-5)*0.025 + ((o.faction===candidate.faction)?0.10:-0.05) - ((candidate.corruptionTendency||2)-2)*0.04;
+    } else { p += 0.05; }
+    p -= (state.corruption-30)*0.001;
+    yesSum+=clamp(p,0.2,0.95);
+  });
+  return Math.round((yesSum/Math.max(1,members.length))*100);
+}
+function previewDeptNomination(key,cid){
+  const d=DEPARTMENTS.find(x=>x.key===key); if(!d) return;
+  const curId=state.appointments[key]||null;
+  const cur=curId?state.officials.find(o=>o.id===curId):null;
+  const candidate=cid?state.officials.find(o=>o.id===cid):null;
+  if(cid&&!candidate){toast('找不到这名干部','warn');return;}
+  const chance=deptVoteChance(key,cid);
+  const curEff=deptEffectPreview(key,cur);
+  const newEff=cid?deptEffectPreview(key,candidate):'暂时空缺（无加成）';
+  const card=document.getElementById('modalCard');
+  card.innerHTML=`
+    <div class="kind">${esc(committeeTitle())} · 任免前确认</div>
+    <h3>${esc(d.label)}负责人${cid?'拟任':'免职'}方案</h3>
+    <div class="kv"><span>现任负责人</span><b>${esc(cur?cur.name:'空缺')}</b></div>
+    <div class="kv"><span>现任岗位加成</span><b>${esc(curEff)}</b></div>
+    <div class="kv"><span>拟任人选</span><b>${cid?esc(candidate.name):'免去现职，暂时空缺'}</b></div>
+    ${cid?`<div class="kv"><span>能力 / 忠诚 / 腐败倾向</span><b>${candidate.competence} / ${candidate.loyalty} / ${candidate.corruptionTendency}</b></div>
+    <div class="kv"><span>派系 / 年龄</span><b>${esc(FACTION[candidate.faction]||candidate.faction||'')} / ${candidate.age}岁</b></div>
+    ${candidate.roleName?`<div class="kv"><span>现任职务</span><b>${esc(candidate.roleName)}</b></div>`:''}`:''}
+    <div class="kv"><span>拟任后岗位加成</span><b>${esc(newEff)}</b></div>
+    <div class="alert ${chance>=60?'good':'warn'}" style="margin-top:8px">根据当前班子团结度、常委忠诚与派系分布，预计常委会通过概率约 <b>${chance}%</b>。</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn ghost" style="flex:1" onclick="openDeptNomination('${key}')">返回重选</button>
+      <button class="btn" style="flex:1.4" onclick="confirmDeptNomination('${key}','${cid?esc(candidate.id):''}')">提交常委会表决</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
 function openDeptNomination(key){
   const d=DEPARTMENTS.find(x=>x.key===key); if(!d) return;
   if((state.cooldowns.appoint||0)>0){toast(`干部任免还在冷却中（剩 ${state.cooldowns.appoint} 个月）`,'warn');return;}
@@ -2590,8 +2652,8 @@ function openDeptNomination(key){
     <div class="kind">${esc(committeeTitle())} · 局办负责人任免</div>
     <h3>${esc(d.label)}负责人任免</h3>
     <p>现任：<b>${esc(cur?cur.name:'空缺')}</b>。请选择拟任人选（或免去现职），提交${esc(committeeTitle())}表决，过半数赞成即通过。</p>
-    ${pool.map(o=>`<button class="choice" onclick="confirmDeptNomination('${key}','${esc(o.id)}')"><b>${esc(o.name)} · ${esc(FACTION[o.faction]||o.faction||'')}</b><span>能力 ${o.competence} · 忠诚 ${o.loyalty} · 腐败倾向 ${o.corruptionTendency} · ${o.age}岁${o.roleName?' · 现任'+esc(o.roleName):''}</span></button>`).join('')}
-    ${cur?`<button class="choice" onclick="confirmDeptNomination('${key}','')"><b>免去现职，暂时空缺</b><span>提交常委会表决免职案</span></button>`:''}
+    ${pool.map(o=>`<button class="choice" onclick="previewDeptNomination('${key}','${esc(o.id)}')"><b>${esc(o.name)} · ${esc(FACTION[o.faction]||o.faction||'')}</b><span>能力 ${o.competence} · 忠诚 ${o.loyalty} · 腐败倾向 ${o.corruptionTendency} · ${o.age}岁${o.roleName?' · 现任'+esc(o.roleName):''}</span></button>`).join('')}
+    ${cur?`<button class="choice" onclick="previewDeptNomination('${key}','')"><b>免去现职，暂时空缺</b><span>查看免职方案并提交常委会表决</span></button>`:''}
     <button class="btn ghost block" onclick="closeModal()">取消</button>`;
   document.getElementById('modal').classList.remove('hidden');
 }
@@ -2679,7 +2741,7 @@ function renderPeople(){
     return `<div class="dept">
       <label>${d.label} ${head?`· 现任 ${esc(head.name)}（能${head.competence}/忠${head.loyalty}）`:'· 空缺'}</label>
       <button class="btn small ghost" style="width:100%" onclick="openDeptNomination('${d.key}')">提请常委会任免</button>
-      <div class="eff">${d.effect}</div>
+      <div class="eff">${d.effect}${head?`<br><span style="color:#5f574a">现任加成：${esc(deptEffectPreview(d.key,head))}</span>`:''}</div>
     </div>`;
   }).join('');
 
