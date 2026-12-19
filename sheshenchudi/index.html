@@ -289,7 +289,7 @@ h3.sub{font-size:13px;margin:14px 0 8px;color:#4d4538}
   <div class="seal">复刻</div>
   <div class="brand"><b>设身处地 · 复刻版</b><span>同人重制 · 非官方 · 原版已下架</span></div>
   <div class="top-actions">
-    <button id="musicBtn" class="music-btn" onclick="toggleMusicPanel(event)" aria-label="背景音乐" title="背景音乐">♪</button>
+    <button id="musicBtn" class="music-btn" onclick="toggleMusicPanel(event)" aria-label="背景音乐" title="背景音乐">♪ 音乐</button>
     <button onclick="document.getElementById('importFile').click()">导入</button>
     <button onclick="exportSave()">导出</button>
     <button onclick="resetSeed()">重置</button>
@@ -6209,6 +6209,7 @@ const PETITION_TEMPLATES=[
 function quarterKeyOf(s=state){ return `${s.year}-Q${Math.floor(((Math.max(1,s.month)-1)%12)/3)+1}`; }
 function petitionTemplate(id){ return PETITION_TEMPLATES.find(t=>t.id===id)||null; }
 function petitionCost(p){ const t=petitionTemplate(p.tplId); return Math.max(1,Math.round(evGain(state,t&&t.cost?t.cost:20))); }
+function petitionDueTurn(p){ if(p&&typeof p.dueTurn==='number') return p.dueTurn; if(p&&typeof p.archiveTurn==='number') return p.archiveTurn; return ((p&&p.createdTurn)||0)+3; }
 function findPetition(pid){ return (state.petitions||[]).find(p=>p.pid===pid) || (state.shelvedPetitions||[]).find(p=>p.pid===pid) || null; }
 function removePetitionFromLists(pid){ state.petitions=(state.petitions||[]).filter(p=>p.pid!==pid); state.shelvedPetitions=(state.shelvedPetitions||[]).filter(p=>p.pid!==pid); }
 function processPetitionArrivals(s=state){
@@ -6234,7 +6235,7 @@ function processPetitionArrivals(s=state){
   let added=0;
   for(let i=0;i<deliver && pool.length;i++){
     const t=pool.shift();
-    s.petitions.push({pid:'pet_'+Date.now()+'_'+added+'_'+Math.floor(Math.random()*99999), tplId:t.id, title:t.title, kind:t.kind, category:t.category, source:t.source, desc:t.desc, solveType:t.solveType, specialty:t.specialty||null, costBase:t.cost||0, createdTurn:s.turn, createdQuarter:q, status:'active'});
+    s.petitions.push({pid:'pet_'+Date.now()+'_'+added+'_'+Math.floor(Math.random()*99999), tplId:t.id, title:t.title, kind:t.kind, category:t.category, source:t.source, desc:t.desc, solveType:t.solveType, specialty:t.specialty||null, costBase:t.cost||0, createdTurn:s.turn, dueTurn:(s.turn||0)+3, createdQuarter:q, status:'active'});
     added++;
   }
   s.petitionDelivered=(s.petitionDelivered||0)+added;
@@ -6397,11 +6398,31 @@ function shelvePetition(pid){
   if(idx<0){toast('该信访事项不在待处理列表中','info');return;}
   if(state.petitions[idx].status==='dispatched'){toast('该信访事项正在委托办理中，不能搁置','warn');return;}
   const p=state.petitions.splice(idx,1)[0];
-  p.status='shelved'; p.shelvedAt=`${state.year}年${state.month}月`; p.shelvedTurn=state.turn; p.archiveTurn=(state.turn||0)+3;
+  p.status='shelved'; p.shelvedAt=`${state.year}年${state.month}月`; p.shelvedTurn=state.turn; p.archiveTurn=petitionDueTurn(p);
   state.shelvedPetitions=state.shelvedPetitions||[];
   state.shelvedPetitions.unshift(p);
-  addLog(`【信访搁置】${p.source}反映“${p.title}”暂时搁置，3 个月后自动归档。`,'info');
-  render(); saveLocal(); toast('已搁置，3 个月后自动归档','info');
+  addLog(`【信访搁置】${p.source}反映“${p.title}”暂时搁置，超过办理期限未处理将影响幸福、声望和督察风险。`,'info');
+  render(); saveLocal(); toast('已搁置，超期未处理会有小幅负面效果','info');
+}
+function expireOverduePetitions(s=state){
+  const now=s.turn||0;
+  const dueActive=(s.petitions||[]).filter(p=>p.status!=='dispatched' && petitionDueTurn(p)<=now);
+  const dueShelved=(s.shelvedPetitions||[]).filter(p=>petitionDueTurn(p)<=now);
+  const seen=new Set();
+  const due=[];
+  [...dueActive,...dueShelved].forEach(p=>{ if(p&&p.pid&&!seen.has(p.pid)){ seen.add(p.pid); due.push(p); } });
+  if(!due.length) return [];
+  const n=due.length;
+  const dH=Math.round(0.5*n*10)/10, dR=Math.round(0.5*n*10)/10, dI=Math.round(0.5*n*10)/10;
+  s.happiness=clamp((s.happiness||0)-dH,0,100);
+  s.reputation=clamp((s.reputation||0)-dR,0,100);
+  s.inspectionRisk=clamp((s.inspectionRisk||0)+dI,0,100);
+  due.forEach(p=>{ p.status='archived'; p.archivedAt=`${s.year}年${s.month}月`; p.archiveReason='超期未处理'; });
+  s.petitionArchive=[...due,...(s.petitionArchive||[])].slice(0,30);
+  s.petitions=(s.petitions||[]).filter(p=>!seen.has(p.pid));
+  s.shelvedPetitions=(s.shelvedPetitions||[]).filter(p=>!seen.has(p.pid));
+  addLog(`【信访超期】${n} 件信访事项超过办理期限仍未处理，已归档，群众满意度小幅下降（幸福 -${dH.toFixed(1)}，声望 -${dR.toFixed(1)}，督察风险 +${dI.toFixed(1)}）。`,'warn');
+  return due;
 }
 function startPetitionSolve(pid){
   const p=findPetition(pid); if(!p) return;
@@ -6419,11 +6440,11 @@ function renderPetitionPage(){
     const mode=p.solveType==='money'?`财政解决（约 ${fmt(petitionCost(p))} 万元）`:`委派官员解决（建议专长：${p.specialty?specialtyLabel(p.specialty):'不限'}）`;
     const isShelved=p.status==='shelved';
     const isDispatched=p.status==='dispatched';
-    const left=Math.max(0,(p.archiveTurn||0)-(state.turn||0));
+    const left=Math.max(0,petitionDueTurn(p)-(state.turn||0));
     const dispatchInfo=isDispatched?`已委派：${esc(p.assignedName||'—')} · 预计下月自动办结（委托期间该干部不可培训、嘉奖或调任）`:`处理方式：${mode}`;
     return `<div class="proj-card">
       <div class="top"><b>${esc(p.title)}</b><span class="tag">${esc(p.kind)}</span></div>
-      <div class="cost">${esc(p.category)} · 来源：${esc(p.source)}${isShelved?` · ${esc(p.shelvedAt||'')}搁置，剩 ${left} 个月归档`:''}${isDispatched?` · ${esc(p.dispatchedAt||'')}委派`:''}</div>
+      <div class="cost">${esc(p.category)} · 来源：${esc(p.source)}${isShelved?` · ${esc(p.shelvedAt||'')}搁置`:''}${isDispatched?` · ${esc(p.dispatchedAt||'')}委派`:` · 办理期限剩 ${left} 个月（超期未处理会小幅扣幸福、声望并增加督察风险）`}</div>
       <div class="desc">${esc(p.desc)}</div>
       <div class="tiny muted" style="margin-top:4px">${dispatchInfo}</div>
       <div style="display:flex;gap:6px;margin-top:8px">
@@ -6435,7 +6456,7 @@ function renderPetitionPage(){
   const dispatchedHtml=dispatched.length?dispatched.map(cardHtml).join(''):'<div class="small muted">暂无委托办理中的信访事项。</div>';
   const shelvedHtml=shelved.length?shelved.map(cardHtml).join(''):'<div class="small muted">暂无搁置信访。搁置事项会保留 3 个月，到期自动归档。</div>';
   const resultsHtml=results.length?results.slice(0,6).map(r=>`<div class="logitem ${r.ok?'success':'warn'}"><span class="t">${esc(r.time||'')}</span>${esc(r.title)} · 委派${esc(r.official||'—')} · ${r.ok?'已办结':'未解决'} · ${esc(r.delta||'')}</div>`).join(''):'<div class="small muted">暂无已办结的委派结果。</div>';
-  const archiveHtml=archived.length?archived.slice(0,15).map(p=>`<div class="logitem info"><span class="t">${esc(p.archivedAt||'')}</span>${esc(p.title)} · 来源：${esc(p.source)}（搁置到期归档，未解决）</div>`).join(''):'<div class="small muted">暂无归档信访。</div>';
+  const archiveHtml=archived.length?archived.slice(0,15).map(p=>`<div class="logitem info"><span class="t">${esc(p.archivedAt||'')}</span>${esc(p.title)} · 来源：${esc(p.source)}（${esc(p.archiveReason||'搁置到期归档，未解决')}）</div>`).join(''):'<div class="small muted">暂无归档信访。</div>';
   return `
     <div class="card">
       <h2 class="sec">信访接待</h2>
@@ -6446,7 +6467,7 @@ function renderPetitionPage(){
         <span class="chip">已归档 ${archived.length} 件</span>
         <span class="chip">每季度约 3-4 件</span>
       </div>
-      <div class="small muted" style="line-height:1.6">财政类需拨款解决；委派类由干部下月办结，期间显示“委托中”。搁置 3 个月后自动归档。</div>
+      <div class="small muted" style="line-height:1.6">财政类需拨款解决；委派类由干部下月办结，期间显示“委托中”。每件信访办理期限为 3 个月，超期未处理会归档并小幅降低幸福、声望，增加督察风险。</div>
       <h3 class="sub">本月待处理信访</h3>
       <div class="proj-grid">${activeHtml}</div>
       <h3 class="sub">委托办理中（下月自动办结）</h3>
@@ -6622,7 +6643,7 @@ function renderCareer(){
         · 原有 48 个随机事件的积极处理选项也加了额外加成，但不再直接增加财政资金，主要奖励为 GDP 提升、绿地增加、幸福/教育/医疗/营商环境/政绩/声望/团结上升、腐败度或督察风险下降等；结算文字会显示“积极处置加成”。<br>
         · 城建页筛选新增“能建（N）”按钮，只显示当前财政负担得起且已解锁的工程；财政不足时该列表会自动变短。<br>
         · 各级办公室/厅新增“建议意见”和“秘书系统”：各局局长/厅长/部长根据职能和治理现状提出建议，可“采纳”直接转到对应页面自主调整，或“搁置”保留 2 个月并记录时间与来源；秘书在办公室内直接任免，按能力、忠诚、廉洁倾向提供持续加成，能力≥7 的秘书每月多 1 条建议。<br>        · 所有官员有“口碑”（1-10）和 15 类“专长”（财政金融、城建规划、教育管理、医疗卫生、政法安全、产业招商、宣传文旅、组织人事、应急管理、群众工作、生态环境、农业农村、水利、法治司法、外交）：专长与部门岗位对口时能力 +1，不对口没有减成；与常委分管领域对口时岗位加成 +10%；口碑影响月度幸福/声望、部门与常委任免通过率以及信访办理成功率。<br>
-        · 办公室新增「信访接待」子标签：每季度约收到 3-4 件群众或企业信访，平均每月 1-2 件、单月最多 2 件；可选择财政投入解决或委派官员解决，委派后该干部次月自动办结，期间在干部名册显示“委托中”，不能培训、嘉奖、任免或调任；成功率由能力、口碑、专长和廉洁倾向决定，办好有加成，办不好会降低相应指数并影响干部口碑；也可“搁置”，3 个月后自动归档。<br>
+        · 办公室新增「信访接待」子标签：每季度约收到 3-4 件群众或企业信访，平均每月 1-2 件、单月最多 2 件；可选择财政投入解决或委派官员解决，委派后该干部次月自动办结，期间在干部名册显示“委托中”，不能培训、嘉奖、任免或调任；成功率由能力、口碑、专长和廉洁倾向决定，办好有加成，办不好会降低相应指数并影响干部口碑；也可“搁置”，每件信访办理期限 3 个月，超期未处理会归档并小幅降低幸福、声望，增加督察风险。<br>
 
         · 主动召开常委会时，常委有随机概率在会上提出建议；可花少量资金进行会前沟通，提高下次议题表决通过率。<br>
         · 财政新增公务员工资（约占收入 6%）、公共设施维护、随人口和经济发展浮动的公共民生支出；各级别总体仍保持财政充足。<br>
@@ -6827,15 +6848,7 @@ function advanceMonth(){
       addLog(`【常委建议归档】${dueAdvice.length} 条搁置满 2 个月的常委建议已归档。`,'info');
     }
   }
-  if(Array.isArray(state.shelvedPetitions)){
-    const due=state.shelvedPetitions.filter(p=>(p.archiveTurn||0)<=state.turn);
-    if(due.length){
-      due.forEach(p=>{ p.status='archived'; p.archivedAt=`${state.year}年${state.month}月`; });
-      state.petitionArchive=[...due,...(state.petitionArchive||[])].slice(0,30);
-      state.shelvedPetitions=state.shelvedPetitions.filter(p=>(p.archiveTurn||0)>state.turn);
-      addLog(`【信访归档】${due.length} 件搁置满 3 个月的信访事项已自动归档。`,'info');
-    }
-  }
+  if(typeof expireOverduePetitions==='function') expireOverduePetitions(state);
   const petitionResults=completeDispatchedPetitions(state);
   addLog(`月度结算：收入 ${fmt(f.revenue)} 万，支出 ${fmt(f.expenditure)} 万，结余 ${f.net>=0?'+':''}${fmt(f.net)} 万。`, f.net>=0?'success':'warn');
   clampAll();
