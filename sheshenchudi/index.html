@@ -1264,6 +1264,7 @@ function runCommitteeVote(agenda, proposal){
 }
 
 function openAgendaDetail(id){
+  if(blockByEnhancedSupervision('召开常委会')) return;
   currentEvent=null;
   if(id==='routine') return openRoutineForm();
   if(id==='cadre') return openCadreForm();
@@ -1292,6 +1293,7 @@ function openRoutineForm(){
   document.getElementById('modal').classList.remove('hidden');
 }
 function runRoutineCommittee(){
+  if(blockByEnhancedSupervision('召开常委会')) return;
   const suggestions=buildRoutineSuggestions();
   state.meetingCount=(state.meetingCount||0)+1; touchCommitteeMeeting();
   touchCommitteeMeeting();
@@ -1786,6 +1788,7 @@ function confirmRenewalProposal(){
 }
 
 function openCommitteeAgenda(){
+  if(blockByEnhancedSupervision('召开常委会')) return;
   currentEvent=null;
   const card=document.getElementById('modalCard');
   const cm=getCommitteeMembers(state);
@@ -2975,6 +2978,8 @@ function renderHero(){
   if(state.unemployment > 15) warn.push('失业率偏高');
   if(state.corruption > 60) warn.push('腐败问题突出');
   if(state.inspectionRisk > 60) warn.push('督察风险偏高');
+  if((state.corruption||0)>40 || (state.inspectionRisk||0)>40) warn.push('腐败度或督察风险已超过 40%，极大可能被纪委监委查处并提前下线');
+  else if((state.corruption||0)>30 || (state.inspectionRisk||0)>30) warn.push('腐败度或督察风险已超过 30%，有概率被提级管辖');
   if(state.nextReview - state.turn <= 2) warn.push('考核临近');
   if((state.nextSupervision||999999) - state.turn <= 2) warn.push('上级巡视临近');
   if(state.month>=4 && state.twoSessionsYear!==state.year) warn.push('今年两会尚未召开');
@@ -2999,6 +3004,7 @@ function renderHero(){
       </div>
       <div class="hero-money">${fmt(state.treasury)} <small>万元 · 财政余额</small></div>
       <div class="small muted">GDP ${fmt(state.gdp)} 亿元 · 人口 ${fmt(state.population)} 万人 · 个人账户 ${fmt(state.privateAccount)} 万元</div>
+      ${enhancedSupervisionActive()?`<div class="alert bad" style="margin-top:8px">⛔ 提级管辖中（剩 ${enhancedSupervisionLeft()} 个月）：期间不能开展城建项目、召开会议，考核分 -8。</div>`:''}
       ${warn.length?`<div style="margin-top:8px">${warn.map(w=>`<div class="alert warn">⚠ ${w}</div>`).join('')}</div>`:''}
     </div>
     <div class="hero-right">
@@ -4166,6 +4172,7 @@ function scorePenalties(s=state){
   if(unemp>0) out.push(['负面·失业率',unemp]);
   const land=Math.max(0,(s.landDependence||0)-30)*0.25;
   if(land>0) out.push(['负面·土地财政依赖',land]);
+  if(enhancedSupervisionActive(s)) out.push(['负面·提级管辖',8]);
   return out;
 }
 function reviewScore(s=state){
@@ -5525,6 +5532,7 @@ function renderRank(){
 }
 
 function holdMeeting(id){
+  if(blockByEnhancedSupervision('召开会议')) return;
   const m=MEETINGS.find(x=>x.id===id); if(!m) return;
   if(!meetingAvailable(m,state)){toast('当前职级还不能召开这项会议','warn');return;}
   if((state.cooldowns[id]||0)>0){toast(`会议还在冷却中（剩 ${state.cooldowns[id]} 个月）`,'warn');return;}
@@ -5538,6 +5546,7 @@ function holdMeeting(id){
   render(); saveLocal(); toast(`已召开${m.name}`,'success');
 }
 function openTwoSessions(){
+  if(blockByEnhancedSupervision('召开两会')) return;
   if(state.twoSessionsYear===state.year){toast('今年的两会已经开过了','info');return;}
   currentEvent=null;
   const themes=[
@@ -6420,37 +6429,37 @@ function shelvePetition(pid){
 }
 const PETITION_OVERDUE_LABELS={happiness:'幸福',reputation:'声望',living:'居住',education:'教育',healthcare:'医疗',publicSafety:'治安',greenCoverage:'绿地',traffic:'交通',commerce:'商业',businessEnv:'营商环境',innovation:'创新',culture:'文化',unity:'团结',inspectionRisk:'督察风险',corruption:'腐败',unemployment:'失业率',diplomacy:'外交',merit:'政绩'};
 const PETITION_OVERDUE_EFFECTS={
-  elevator:[['living',-0.2],['happiness',-0.2]],
-  roadWater:[['traffic',-0.2],['publicSafety',-0.2]],
-  wageArrears:[['happiness',-0.2],['publicSafety',-0.2],['inspectionRisk',0.2]],
-  landComp:[['reputation',-0.2],['happiness',-0.1],['inspectionRisk',0.2]],
-  schoolPlace:[['education',-0.2],['happiness',-0.2]],
-  medicalQueue:[['healthcare',-0.2],['happiness',-0.2]],
-  nightNoise:[['publicSafety',-0.2],['happiness',-0.2]],
-  propertyFee:[['living',-0.1],['businessEnv',-0.1],['reputation',-0.2]],
-  tapWater:[['healthcare',-0.2],['living',-0.2]],
-  busRoute:[['traffic',-0.2],['happiness',-0.1]],
-  dibao:[['happiness',-0.2],['reputation',-0.1]],
-  nursingBed:[['living',-0.1],['healthcare',-0.2],['happiness',-0.1]],
-  dilapidated:[['publicSafety',-0.2],['living',-0.2]],
-  foodStall:[['healthcare',-0.2],['publicSafety',-0.1],['reputation',-0.1]],
-  villageRoad:[['traffic',-0.2],['living',-0.1]],
-  factorySmell:[['greenCoverage',-0.2],['happiness',-0.1],['inspectionRisk',0.2]],
-  homestead:[['publicSafety',-0.1],['unity',-0.1]],
-  veteran:[['reputation',-0.2],['unity',-0.1],['happiness',-0.1]],
-  enterprisePolicy:[['businessEnv',-0.2],['reputation',-0.1]],
-  enterpriseLand:[['businessEnv',-0.2],['commerce',-0.1],['innovation',-0.1]],
-  hiring:[['businessEnv',-0.1],['unemployment',0.1]],
-  financing:[['businessEnv',-0.2],['commerce',-0.1]],
-  infraSupport:[['businessEnv',-0.1],['living',-0.1],['traffic',-0.1]],
-  randomFees:[['businessEnv',-0.2],['corruption',0.1],['reputation',-0.1]],
-  ecommerceSupport:[['commerce',-0.1],['innovation',-0.1],['businessEnv',-0.1]],
-  parkingFactory:[['traffic',-0.2],['businessEnv',-0.1]]
+  elevator:[['living',-0.3],['happiness',-0.2]],
+  roadWater:[['traffic',-0.3],['publicSafety',-0.3]],
+  wageArrears:[['happiness',-0.3],['publicSafety',-0.2],['inspectionRisk',0.2]],
+  landComp:[['reputation',-0.3],['happiness',-0.2],['inspectionRisk',0.2]],
+  schoolPlace:[['education',-0.3],['happiness',-0.2]],
+  medicalQueue:[['healthcare',-0.3],['happiness',-0.2]],
+  nightNoise:[['publicSafety',-0.3],['happiness',-0.3]],
+  propertyFee:[['living',-0.2],['businessEnv',-0.2],['reputation',-0.2]],
+  tapWater:[['healthcare',-0.2],['living',-0.3]],
+  busRoute:[['traffic',-0.3],['happiness',-0.2]],
+  dibao:[['happiness',-0.2],['reputation',-0.2]],
+  nursingBed:[['living',-0.2],['healthcare',-0.3],['happiness',-0.2]],
+  dilapidated:[['publicSafety',-0.3],['living',-0.3]],
+  foodStall:[['healthcare',-0.3],['publicSafety',-0.2],['reputation',-0.2]],
+  villageRoad:[['traffic',-0.3],['living',-0.2]],
+  factorySmell:[['greenCoverage',-0.3],['happiness',-0.2],['inspectionRisk',0.2]],
+  homestead:[['publicSafety',-0.2],['unity',-0.2]],
+  veteran:[['reputation',-0.3],['unity',-0.2],['happiness',-0.2]],
+  enterprisePolicy:[['businessEnv',-0.3],['reputation',-0.2]],
+  enterpriseLand:[['businessEnv',-0.3],['commerce',-0.2],['innovation',-0.2]],
+  hiring:[['businessEnv',-0.2],['unemployment',0.2]],
+  financing:[['businessEnv',-0.3],['commerce',-0.2]],
+  infraSupport:[['businessEnv',-0.2],['living',-0.2],['traffic',-0.2]],
+  randomFees:[['businessEnv',-0.3],['corruption',0.2],['reputation',-0.2]],
+  ecommerceSupport:[['commerce',-0.2],['innovation',-0.2],['businessEnv',-0.2]],
+  parkingFactory:[['traffic',-0.3],['businessEnv',-0.2]]
 };
 function petitionOverdueEffects(p){
   if(p&&PETITION_OVERDUE_EFFECTS[p.tplId]) return PETITION_OVERDUE_EFFECTS[p.tplId];
-  if(p&&p.kind==='企业') return [['businessEnv',-0.2],['reputation',-0.1],['commerce',-0.1]];
-  return [['happiness',-0.2],['reputation',-0.1]];
+  if(p&&p.kind==='企业') return [['businessEnv',-0.3],['reputation',-0.2],['commerce',-0.2]];
+  return [['happiness',-0.3],['reputation',-0.2]];
 }
 function petitionOverdueText(p){
   return petitionOverdueEffects(p).map(e=>{
@@ -6529,7 +6538,7 @@ function renderPetitionPage(){
         <span class="chip">已归档 ${archived.length} 件</span>
         <span class="chip">每季度约 3-4 件</span>
       </div>
-      <div class="small muted" style="line-height:1.6">财政类需拨款解决；委派类由干部下月办结，期间显示“委托中”。每件信访办理期限为 3 个月，超期未处理会归档，并按该信访所属领域产生 1—3 项小幅负面影响（0.1—0.2）。</div>
+      <div class="small muted" style="line-height:1.6">财政类需拨款解决；委派类由干部下月办结，期间显示“委托中”。每件信访办理期限为 3 个月，超期未处理会归档，并按该信访所属领域产生 1—3 项负面影响（每项 0.2—0.5）。</div>
       <h3 class="sub">本月待处理信访</h3>
       <div class="proj-grid">${activeHtml}</div>
       <h3 class="sub">委托办理中（下月自动办结）</h3>
@@ -6775,6 +6784,7 @@ function startHonor(type){
 function setBuildFilter(cat){ buildFilter=cat; render(); }
 
 function startBuild(id){
+  if(blockByEnhancedSupervision('开展城建项目')) return;
   const p=PROJECTS[id];
   if(!p) return;
   const cost=projectCost(id);
@@ -7069,6 +7079,19 @@ function doReview(){
   }
 }
 
+function enhancedSupervisionActive(s=state){ return typeof s.enhancedUntil==='number' && s.enhancedUntil>(s.turn||0); }
+function enhancedSupervisionLeft(s=state){ return Math.max(0,(s.enhancedUntil||0)-(s.turn||0)); }
+function blockByEnhancedSupervision(label){
+  if(!enhancedSupervisionActive()) return false;
+  toast(`提级管辖期间（剩 ${enhancedSupervisionLeft()} 个月）不能${label||'开展相关活动'}`,'warn');
+  return true;
+}
+function triggerEnhancedSupervision(reason){
+  state.enhancedUntil=(state.turn||0)+2;
+  state.enhancedReason=reason||'';
+  addLog(`【提级管辖】${reason||'腐败度或督察风险超过 30%'}，上级决定实行提级管辖 2 个月：期间暂停城建项目和召开会议，考核分扣减 8 分。`,'warn');
+}
+
 function checkGameOver(){
   if(state.gameOver) { showGameOver('当前档已结束。'); return true; }
   if(state.treasury < -1500){
@@ -7077,12 +7100,28 @@ function checkGameOver(){
     saveLocal(); showGameOver('财政余额跌破 -1500 万，债务违约，你被免职调查。');
     return true;
   }
-  if((state.corruption>=80 && state.inspectionRisk>=80) || (state.corruption>=70 && state.inspectionRisk>=70 && Math.random()<0.25)){
-    state.gameOver=true;
-    state.gameOverReason='arrest';
-    addLog(`【纪委监委立案】腐败度 ${fmt(state.corruption)}、督察风险 ${fmt(state.inspectionRisk)} 均处于极高水平，纪委监委对你立案审查并采取留置措施，仕途就此终结。`,'warn');
-    saveLocal(); showArrestWarrant();
-    return true;
+  const c=state.corruption||0, r=state.inspectionRisk||0;
+  const maxRisk=Math.max(c,r);
+  if(maxRisk>40){
+    const both=(c>40&&r>40);
+    const chance=Math.min(0.95,0.65+(maxRisk-40)*0.02+(both?0.15:0));
+    if(Math.random()<chance || maxRisk>=95){
+      state.gameOver=true;
+      state.gameOverReason='arrest';
+      addLog(`【纪委监委立案】${c>40?'腐败度':'督察风险'} ${c>40?fmt(c):fmt(r)} 超过 40%（腐败度 ${fmt(c)}、督察风险 ${fmt(r)}），纪委监委对你立案审查并采取留置措施，仕途就此终结。`,'warn');
+      saveLocal(); showArrestWarrant();
+      return true;
+    }
+  } else if(maxRisk>30){
+    if(!enhancedSupervisionActive()){
+      const both=(c>30&&r>30);
+      const chance=Math.min(0.8,0.3+(maxRisk-30)*0.02+(both?0.2:0));
+      if(Math.random()<chance){
+        const which=c>30&&r>30?'腐败度与督察风险均超过 30%':(c>30?'腐败度超过 30%':'督察风险超过 30%');
+        triggerEnhancedSupervision(which);
+        return false;
+      }
+    }
   }
   return false;
 }
