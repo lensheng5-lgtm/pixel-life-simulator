@@ -272,16 +272,29 @@ h3.sub{font-size:13px;margin:14px 0 8px;color:#4d4538}
 .appointment-seal{position:absolute;right:78px;top:-4px;width:72px;height:72px;border:2.5px solid rgba(190,20,28,.8);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:9px;font-weight:900;color:#be141c;transform:rotate(-12deg);opacity:.88;background:rgba(255,240,230,.25);padding:0}
 .appointment-seal:before{content:"★";font-size:18px;line-height:1;margin-bottom:2px}
 .appointment-foot{font-size:10px;color:#8c6c48;border-top:1px dashed #d6b88a;padding-top:7px;margin-top:10px;letter-spacing:1px}
-.music-btn{position:relative;min-width:32px;padding:6px 8px!important}
-.music-btn.on{background:rgba(126,231,135,.18)!important;border-color:rgba(126,231,135,.55)!important;color:#d9ffd9!important}
-.music-btn:after{content:"";position:absolute;right:3px;top:3px;width:5px;height:5px;border-radius:50%;background:#6f7782}
-.music-btn.on:after{background:#7ee787;box-shadow:0 0 5px #7ee787}
-.music-panel{position:fixed;top:54px;right:10px;z-index:60;width:min(290px,calc(100vw - 20px));background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.28);padding:12px;font-size:12px}
+.hero-music{position:absolute;top:12px;right:12px;z-index:8;width:42px;height:42px;border-radius:50%;border:1px solid #d8cdb9;background:#fffdf8;color:#5a4b35;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(70,45,20,.16)}
+.hero-music.on{background:#202b38;color:#f7f1e4;border-color:#202b38}
+.hero-music:after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#c9c1b2;border:1px solid #fff}
+.hero-music.on:after{background:#7ee787;border-color:#202b38}
+.hero-music:active{transform:translateY(1px)}
+@media(min-width:821px){.hero-right{padding-top:46px}}
+.music-panel{position:fixed;top:120px;right:12px;z-index:45;width:min(292px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.28);padding:12px;font-size:12px}
 .music-panel .music-title{font-weight:700;font-size:13px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
 .music-panel .music-track{background:var(--paper2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-bottom:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .music-panel .music-row{display:flex;gap:6px;margin-bottom:7px}
 .music-panel .music-row .btn{flex:1;text-align:center}
+.music-vol{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.music-vol input[type=range]{flex:1;accent-color:var(--red);min-width:0}
+.music-vol span{font-size:11px;color:var(--muted);width:34px;text-align:right;flex:0 0 auto}
 .music-panel .music-hint{font-size:10px;color:var(--muted);line-height:1.45}
+.warrant{background:#fffaf0;border:2px solid #b83a3a;border-radius:6px;padding:18px 16px 16px;position:relative;font-family:"Songti SC","SimSun",serif;color:#2a1a12;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.warrant .w-head{text-align:center;font-weight:900;font-size:19px;letter-spacing:2px;color:#9e2a2b}
+.warrant .w-sub{text-align:center;font-size:12px;letter-spacing:4px;margin-bottom:10px;color:#9e2a2b;font-weight:700}
+.warrant .w-no{font-size:12px;margin-bottom:10px;color:#5a4b35}
+.warrant .w-body{font-size:14px;line-height:2;font-family:"KaiTi","Kaiti SC",serif}
+.warrant .w-body b{font-weight:800}
+.warrant .w-sign{text-align:right;margin-top:10px;font-size:13px;line-height:1.9;font-weight:700}
+.warrant .w-seal{position:absolute;right:20px;bottom:58px;width:88px;height:88px;border:3px solid rgba(190,20,28,.85);border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;font-weight:900;color:rgba(190,20,28,.9);transform:rotate(-12deg);line-height:1.25;padding:6px}
 </style>
 </head>
 <body>
@@ -289,7 +302,6 @@ h3.sub{font-size:13px;margin:14px 0 8px;color:#4d4538}
   <div class="seal">复刻</div>
   <div class="brand"><b>设身处地 · 复刻版</b><span>同人重制 · 非官方 · 原版已下架</span></div>
   <div class="top-actions">
-    <button id="musicBtn" class="music-btn" onclick="toggleMusicPanel(event)" aria-label="背景音乐" title="背景音乐">♪ 音乐</button>
     <button onclick="document.getElementById('importFile').click()">导入</button>
     <button onclick="exportSave()">导出</button>
     <button onclick="resetSeed()">重置</button>
@@ -298,6 +310,7 @@ h3.sub{font-size:13px;margin:14px 0 8px;color:#4d4538}
 <div id="musicPanel" class="music-panel hidden" onclick="event.stopPropagation()">
   <div class="music-title">♪ 背景音乐</div>
   <div id="musicTrack" class="music-track">置身事内（默认）</div>
+  <div class="music-vol"><span style="width:auto">音量</span><input id="musicVolume" type="range" min="0" max="100" step="1" value="70" oninput="setBgmVolume(this.value)" onclick="event.stopPropagation()"><span id="musicVolVal">70%</span></div>
   <div class="music-row">
     <button id="musicToggle" class="btn small" onclick="toggleBgm()">暂停</button>
     <button class="btn small ghost" onclick="document.getElementById('musicFile').click()">导入手机音乐</button>
@@ -305,7 +318,7 @@ h3.sub{font-size:13px;margin:14px 0 8px;color:#4d4538}
   <div class="music-row">
     <button class="btn small ghost" onclick="useDefaultBgm()">恢复默认音乐</button>
   </div>
-  <div class="music-hint">默认循环播放《置身事内》；导入的歌曲只保存在本机浏览器，下次打开会自动沿用。</div>
+  <div class="music-hint">默认循环播放《置身事内》；可拖动滑块调节音量，导入的歌曲只保存在本机浏览器，下次打开自动沿用。</div>
 </div>
 <input type="file" id="musicFile" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.aac,.flac,.opus" hidden onchange="handleMusicImport(event)">
 <audio id="bgmAudio" loop preload="auto"></audio>
@@ -2969,6 +2982,7 @@ function renderHero(){
   if((state.projects||[]).some(pr=>pr.paused)) warn.push('有在建工程因资金不足暂缓施工');
   else if(projectDue>0 && (f.netAfterProjects||0)<0) warn.push('扣除工程款后预计现金流为负，资金不足可能导致工程暂缓');
   return `
+    <button id="musicBtn" class="hero-music${bgmPref?' on':''}" onclick="toggleMusicPanel(event)" aria-label="背景音乐" title="背景音乐">♪</button>
     <div class="hero-left">
       <h1>${esc(state.cityName)}</h1>
       <div class="sub">${esc(state.playerName)} · ${esc(state.role)} · ${state.year}年${state.month}月 · 第 ${state.turn} 回合</div>
@@ -6401,8 +6415,49 @@ function shelvePetition(pid){
   p.status='shelved'; p.shelvedAt=`${state.year}年${state.month}月`; p.shelvedTurn=state.turn; p.archiveTurn=petitionDueTurn(p);
   state.shelvedPetitions=state.shelvedPetitions||[];
   state.shelvedPetitions.unshift(p);
-  addLog(`【信访搁置】${p.source}反映“${p.title}”暂时搁置，超过办理期限未处理将影响幸福、声望和督察风险。`,'info');
+  addLog(`【信访搁置】${p.source}反映“${p.title}”暂时搁置，超期未处理将产生负面影响：${petitionOverdueText(p)}。`,'info');
   render(); saveLocal(); toast('已搁置，超期未处理会有小幅负面效果','info');
+}
+const PETITION_OVERDUE_LABELS={happiness:'幸福',reputation:'声望',living:'居住',education:'教育',healthcare:'医疗',publicSafety:'治安',greenCoverage:'绿地',traffic:'交通',commerce:'商业',businessEnv:'营商环境',innovation:'创新',culture:'文化',unity:'团结',inspectionRisk:'督察风险',corruption:'腐败',unemployment:'失业率',diplomacy:'外交',merit:'政绩'};
+const PETITION_OVERDUE_EFFECTS={
+  elevator:[['living',-0.2],['happiness',-0.2]],
+  roadWater:[['traffic',-0.2],['publicSafety',-0.2]],
+  wageArrears:[['happiness',-0.2],['publicSafety',-0.2],['inspectionRisk',0.2]],
+  landComp:[['reputation',-0.2],['happiness',-0.1],['inspectionRisk',0.2]],
+  schoolPlace:[['education',-0.2],['happiness',-0.2]],
+  medicalQueue:[['healthcare',-0.2],['happiness',-0.2]],
+  nightNoise:[['publicSafety',-0.2],['happiness',-0.2]],
+  propertyFee:[['living',-0.1],['businessEnv',-0.1],['reputation',-0.2]],
+  tapWater:[['healthcare',-0.2],['living',-0.2]],
+  busRoute:[['traffic',-0.2],['happiness',-0.1]],
+  dibao:[['happiness',-0.2],['reputation',-0.1]],
+  nursingBed:[['living',-0.1],['healthcare',-0.2],['happiness',-0.1]],
+  dilapidated:[['publicSafety',-0.2],['living',-0.2]],
+  foodStall:[['healthcare',-0.2],['publicSafety',-0.1],['reputation',-0.1]],
+  villageRoad:[['traffic',-0.2],['living',-0.1]],
+  factorySmell:[['greenCoverage',-0.2],['happiness',-0.1],['inspectionRisk',0.2]],
+  homestead:[['publicSafety',-0.1],['unity',-0.1]],
+  veteran:[['reputation',-0.2],['unity',-0.1],['happiness',-0.1]],
+  enterprisePolicy:[['businessEnv',-0.2],['reputation',-0.1]],
+  enterpriseLand:[['businessEnv',-0.2],['commerce',-0.1],['innovation',-0.1]],
+  hiring:[['businessEnv',-0.1],['unemployment',0.1]],
+  financing:[['businessEnv',-0.2],['commerce',-0.1]],
+  infraSupport:[['businessEnv',-0.1],['living',-0.1],['traffic',-0.1]],
+  randomFees:[['businessEnv',-0.2],['corruption',0.1],['reputation',-0.1]],
+  ecommerceSupport:[['commerce',-0.1],['innovation',-0.1],['businessEnv',-0.1]],
+  parkingFactory:[['traffic',-0.2],['businessEnv',-0.1]]
+};
+function petitionOverdueEffects(p){
+  if(p&&PETITION_OVERDUE_EFFECTS[p.tplId]) return PETITION_OVERDUE_EFFECTS[p.tplId];
+  if(p&&p.kind==='企业') return [['businessEnv',-0.2],['reputation',-0.1],['commerce',-0.1]];
+  return [['happiness',-0.2],['reputation',-0.1]];
+}
+function petitionOverdueText(p){
+  return petitionOverdueEffects(p).map(e=>{
+    const k=e[0], d=e[1];
+    const abs=Math.abs(d).toFixed(1);
+    return `${PETITION_OVERDUE_LABELS[k]||k}${d>=0?'+':'-'}${abs}`;
+  }).join('、');
 }
 function expireOverduePetitions(s=state){
   const now=s.turn||0;
@@ -6413,15 +6468,22 @@ function expireOverduePetitions(s=state){
   [...dueActive,...dueShelved].forEach(p=>{ if(p&&p.pid&&!seen.has(p.pid)){ seen.add(p.pid); due.push(p); } });
   if(!due.length) return [];
   const n=due.length;
-  const dH=Math.round(0.5*n*10)/10, dR=Math.round(0.5*n*10)/10, dI=Math.round(0.5*n*10)/10;
-  s.happiness=clamp((s.happiness||0)-dH,0,100);
-  s.reputation=clamp((s.reputation||0)-dR,0,100);
-  s.inspectionRisk=clamp((s.inspectionRisk||0)+dI,0,100);
-  due.forEach(p=>{ p.status='archived'; p.archivedAt=`${s.year}年${s.month}月`; p.archiveReason='超期未处理'; });
+  const details=[];
+  due.forEach(p=>{
+    const effects=petitionOverdueEffects(p);
+    effects.forEach(e=>{
+      const k=e[0], d=e[1];
+      const max=(k==='unemployment')?50:100;
+      s[k]=clamp((typeof s[k]==='number'?s[k]:0)+d,0,max);
+    });
+    p.status='archived'; p.archivedAt=`${s.year}年${s.month}月`; p.archiveReason='超期未处理';
+    details.push(`“${p.title}”(${petitionOverdueText(p)})`);
+  });
+  clampAll(s);
   s.petitionArchive=[...due,...(s.petitionArchive||[])].slice(0,30);
   s.petitions=(s.petitions||[]).filter(p=>!seen.has(p.pid));
   s.shelvedPetitions=(s.shelvedPetitions||[]).filter(p=>!seen.has(p.pid));
-  addLog(`【信访超期】${n} 件信访事项超过办理期限仍未处理，已归档，群众满意度小幅下降（幸福 -${dH.toFixed(1)}，声望 -${dR.toFixed(1)}，督察风险 +${dI.toFixed(1)}）。`,'warn');
+  addLog(`【信访超期】${n} 件信访事项超过办理期限未处理，已归档并产生负面影响：${details.join('；')}。`,'warn');
   return due;
 }
 function startPetitionSolve(pid){
@@ -6444,7 +6506,7 @@ function renderPetitionPage(){
     const dispatchInfo=isDispatched?`已委派：${esc(p.assignedName||'—')} · 预计下月自动办结（委托期间该干部不可培训、嘉奖或调任）`:`处理方式：${mode}`;
     return `<div class="proj-card">
       <div class="top"><b>${esc(p.title)}</b><span class="tag">${esc(p.kind)}</span></div>
-      <div class="cost">${esc(p.category)} · 来源：${esc(p.source)}${isShelved?` · ${esc(p.shelvedAt||'')}搁置`:''}${isDispatched?` · ${esc(p.dispatchedAt||'')}委派`:` · 办理期限剩 ${left} 个月（超期未处理会小幅扣幸福、声望并增加督察风险）`}</div>
+      <div class="cost">${esc(p.category)} · 来源：${esc(p.source)}${isShelved?` · ${esc(p.shelvedAt||'')}搁置`:''}${isDispatched?` · ${esc(p.dispatchedAt||'')}委派`:` · 办理期限剩 ${left} 个月（超期未处理：${petitionOverdueText(p)}）`}</div>
       <div class="desc">${esc(p.desc)}</div>
       <div class="tiny muted" style="margin-top:4px">${dispatchInfo}</div>
       <div style="display:flex;gap:6px;margin-top:8px">
@@ -6467,7 +6529,7 @@ function renderPetitionPage(){
         <span class="chip">已归档 ${archived.length} 件</span>
         <span class="chip">每季度约 3-4 件</span>
       </div>
-      <div class="small muted" style="line-height:1.6">财政类需拨款解决；委派类由干部下月办结，期间显示“委托中”。每件信访办理期限为 3 个月，超期未处理会归档并小幅降低幸福、声望，增加督察风险。</div>
+      <div class="small muted" style="line-height:1.6">财政类需拨款解决；委派类由干部下月办结，期间显示“委托中”。每件信访办理期限为 3 个月，超期未处理会归档，并按该信访所属领域产生 1—3 项小幅负面影响（0.1—0.2）。</div>
       <h3 class="sub">本月待处理信访</h3>
       <div class="proj-grid">${activeHtml}</div>
       <h3 class="sub">委托办理中（下月自动办结）</h3>
@@ -7015,13 +7077,45 @@ function checkGameOver(){
     saveLocal(); showGameOver('财政余额跌破 -1500 万，债务违约，你被免职调查。');
     return true;
   }
-  if(state.inspectionRisk>85 && state.corruption>72 && Math.random()<0.35){
+  if((state.corruption>=80 && state.inspectionRisk>=80) || (state.corruption>=70 && state.inspectionRisk>=70 && Math.random()<0.25)){
     state.gameOver=true;
-    addLog('纪委监委立案审查，仕途终结。','warn');
-    saveLocal(); showGameOver('督察风险与腐败度过高，纪委监委对你立案审查，仕途就此终结。');
+    state.gameOverReason='arrest';
+    addLog(`【纪委监委立案】腐败度 ${fmt(state.corruption)}、督察风险 ${fmt(state.inspectionRisk)} 均处于极高水平，纪委监委对你立案审查并采取留置措施，仕途就此终结。`,'warn');
+    saveLocal(); showArrestWarrant();
     return true;
   }
   return false;
+}
+
+function showArrestWarrant(){
+  currentEvent=null;
+  const no=`${(state.cityName||'清河').replace(/[县市省]/g,'')}纪监拘字〔${state.year}〕第 ${String((state.turn||0)+1).padStart(4,'0')} 号`;
+  const role=rankInfo().role||state.role||'干部';
+  const charges=[];
+  if((state.corruption||0)>=70) charges.push('利用职务便利为他人谋取利益，非法收受巨额财物');
+  if((state.inspectionRisk||0)>=70) charges.push('违反中央八项规定精神，滥用职权、玩忽职守，造成恶劣影响');
+  if((state.privateAccount||0)>2000) charges.push('个人账户资金明显超过合法收入，巨额财产来源不明');
+  if(!charges.length) charges.push('涉嫌严重违纪违法');
+  document.getElementById('modalCard').innerHTML=`
+    <div class="warrant">
+      <div class="w-head">拘 捕 令</div>
+      <div class="w-sub">纪律检查委员会 · 监察委员会</div>
+      <div class="w-no">${esc(no)}</div>
+      <div class="w-body">
+        <div><b>被拘捕人：</b>${esc(state.playerName||'李曦')}，${esc(state.cityName||'')}${esc(role)}，${state.playerAge||32} 岁。</div>
+        <div><b>涉嫌问题：</b>${esc(charges.join('；'))}。</div>
+        <div>经纪律审查和监察调查，你涉嫌严重违纪违法。依据《中华人民共和国监察法》及有关规定，经研究决定，对你采取留置措施并依法予以拘捕，接受审查调查。</div>
+        <div style="margin-top:6px;color:#9e2a2b;font-weight:800">你已被纪委监委带走，提前下线，本档仕途就此终结。</div>
+      </div>
+      <div class="w-sign">${esc(state.cityName||'')}纪律检查委员会<br>${esc(state.cityName||'')}监察委员会<br>${state.year}年${state.month}月15日</div>
+      <div class="w-seal">纪律检查<br>监察委员会<br>★</div>
+    </div>
+    <div class="small muted" style="margin-top:10px">腐败度 ${fmt(state.corruption)} · 督察风险 ${fmt(state.inspectionRisk)}。可回到原存档或新开一档重新开始。</div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" style="flex:1" onclick="closeModal();resetSeed()">回到原存档</button>
+      <button class="btn ghost" style="flex:1" onclick="closeModal();newGame()">新开县委书记档</button>
+    </div>`;
+  document.getElementById('modal').classList.remove('hidden');
 }
 
 function showGameOver(msg){
@@ -7208,6 +7302,7 @@ let bgmPref=localStorage.getItem(BGM_PREF_KEY)!=='0';
 let bgmTrackName=localStorage.getItem(BGM_NAME_KEY)||BGM_DEFAULT_NAME;
 let bgmCustomUrl='';
 let bgmStarted=false;
+let bgmVolume=(function(){ const v=parseFloat(localStorage.getItem('sheshenchudi-bgm-volume')); return isNaN(v)?0.7:Math.max(0,Math.min(1,v)); })();
 const bgmAudio=document.getElementById('bgmAudio');
 function bgmIdbOpen(){
   return new Promise((resolve,reject)=>{
@@ -7244,6 +7339,17 @@ function bgmUpdateUI(){
   if(track) track.textContent=bgmTrackName;
   const tg=document.getElementById('musicToggle');
   if(tg) tg.textContent=(bgmPref&&!bgmAudio.paused)?'⏸ 暂停':'▶ 播放';
+  const vol=document.getElementById('musicVolume');
+  if(vol) vol.value=Math.round(bgmVolume*100);
+  const volVal=document.getElementById('musicVolVal');
+  if(volVal) volVal.textContent=Math.round(bgmVolume*100)+'%';
+}
+function setBgmVolume(v){
+  const n=Number(v);
+  bgmVolume=isNaN(n)?0.7:Math.max(0,Math.min(1,n/100));
+  try{ bgmAudio.volume=bgmVolume; }catch(e){}
+  try{ localStorage.setItem('sheshenchudi-bgm-volume',String(bgmVolume)); }catch(e){}
+  bgmUpdateUI();
 }
 function bgmPlay(){
   if(!bgmPref) return;
@@ -7270,7 +7376,18 @@ function toggleBgm(){
 function toggleMusicPanel(e){
   if(e) e.stopPropagation();
   const panel=document.getElementById('musicPanel');
-  if(panel) panel.classList.toggle('hidden');
+  if(panel){
+    const willOpen=panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    if(willOpen){
+      const btn=document.getElementById('musicBtn');
+      if(btn && btn.getBoundingClientRect){
+        const r=btn.getBoundingClientRect();
+        panel.style.top=Math.min(window.innerHeight-210,Math.max(58,r.bottom+8))+'px';
+        panel.style.right=Math.max(8,window.innerWidth-r.right)+'px';
+      }
+    }
+  }
   bgmUpdateUI();
 }
 function handleMusicImport(e){
@@ -7317,6 +7434,7 @@ function bgmUnlock(ev){
 ['pointerdown','touchstart','keydown'].forEach(ev=>{
   document.addEventListener(ev,bgmUnlock,{capture:true,passive:true});
 });
+bgmAudio.volume=bgmVolume;
 bgmAudio.src=BGM_DEFAULT_SRC;
 bgmUpdateUI();
 bgmIdbGet().then(rec=>{
