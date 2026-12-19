@@ -3026,6 +3026,8 @@ function renderOverview(){
       <h2 class="sec">城市指标</h2>
       ${alertsHtml}
       <div class="stats">
+        ${statCard(`GDP（目标${fmt(gdpTargetForRank(s))}亿）`, fmt(s.gdp), '亿', gdpScoreOf(s)/100, gdpScoreOf(s)>=85?'good':gdpScoreOf(s)>=45?'warn':'bad')}
+        ${statCard('政绩', fmt(s.merit), '/100', s.merit/100, s.merit>=70?'good':s.merit>=50?'warn':'bad')}
         ${statCard('幸福度', fmt(s.happiness), '/100', s.happiness/100, s.happiness>=70?'good':s.happiness>=50?'warn':'bad')}
         ${statCard('失业率', fmt(s.unemployment), '%', 1-s.unemployment/25, s.unemployment<=8?'good':s.unemployment<=12?'warn':'bad')}
         ${statCard('教育指数', fmt(s.education), '/100', s.education/100, s.education>=65?'good':s.education>=50?'warn':'bad')}
@@ -3037,9 +3039,7 @@ function renderOverview(){
       </div>
       <div class="stats" style="${showAllStats?'':'display:none'}">
         ${statCard('班子团结', fmt(s.unity), '/100', s.unity/100, s.unity>=70?'good':s.unity>=55?'warn':'bad')}
-        ${statCard('GDP', fmt(s.gdp), '亿', Math.min(1,s.gdp/120), s.gdp>=60?'good':'warn')}
         ${statCard('常住人口', fmt(s.population), '万', Math.min(1,s.population/25), s.population>=10?'good':'warn')}
-        ${statCard('政绩', fmt(s.merit), '/100', s.merit/100, s.merit>=70?'good':s.merit>=50?'warn':'bad')}
         ${statCard('交通通畅', fmt(s.traffic), '/100', s.traffic/100, s.traffic>=70?'good':s.traffic>=50?'warn':'bad')}
         ${statCard('商业活力', fmt(s.commerce), '/100', s.commerce/100, s.commerce>=70?'good':s.commerce>=50?'warn':'bad')}
         ${statCard('科技创新', fmt(s.innovation), '/100', s.innovation/100, s.innovation>=65?'good':s.innovation>=45?'warn':'bad')}
@@ -3050,7 +3050,7 @@ function renderOverview(){
         ${statCard('外交指数', fmt(s.diplomacy||50), '/100', (s.diplomacy||50)/100, (s.diplomacy||50)>=70?'good':(s.diplomacy||50)>=45?'warn':'bad')}
         ${statCard('时政素养', fmt(s.shizheng||60), '/100', (s.shizheng||60)/100, (s.shizheng||60)>=75?'good':(s.shizheng||60)>=55?'warn':'bad')}
       </div>
-      <button class="btn small ghost block" style="margin-top:8px" onclick="showAllStats=!showAllStats;render()">${showAllStats?'收起指标':'展开全部指标（共 21 项）'}</button>
+      <button class="btn small ghost block" style="margin-top:8px" onclick="showAllStats=!showAllStats;render()">${showAllStats?'收起指标':'展开其余指标（另 11 项）'}</button>
     </div>
     <div class="two">
       <div class="card">
