@@ -1,5 +1,5 @@
 /* 法学学习工作台 · 离线缓存 */
-const CACHE = "law-study-v1";
+const CACHE = "law-study-v2";
 const FILES = [
   "./law-study-workbench.html",
   "./manifest.json",
@@ -22,6 +22,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  try{ if (new URL(e.request.url).pathname.indexOf("/sheshenchudi/") >= 0) return; }catch(_){}
   e.respondWith(
     caches.match(e.request).then((hit) => {
       if (hit) return hit;
