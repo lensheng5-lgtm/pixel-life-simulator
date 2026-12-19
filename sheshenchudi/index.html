@@ -4115,14 +4115,26 @@ function trainOfficial(id){
     toast(`培训结束，但 ${o.name} 的能力未提升（冷却 4 个月）`,'info');
   }
 }
-function gdpTargetForRank(s=state){ const r=Math.max(0,Math.min(4,s.rank||0)); return [25,60,150,1200,18000][r]||25; }
+function gdpTargetForRank(s=state){ const r=Math.max(0,Math.min(4,s.rank||0)); return [20,50,125,1000,15000][r]||20; }
 function gdpScoreOf(s=state){ return clamp((s.gdp||0)/Math.max(1,gdpTargetForRank(s))*100,0,100); }
+function scorePenalties(s=state){
+  const out=[];
+  const corr=Math.max(0,(s.corruption||0)-25)*0.35;
+  if(corr>0) out.push(['负面·腐败度',corr]);
+  const risk=Math.max(0,(s.inspectionRisk||0)-30)*0.25;
+  if(risk>0) out.push(['负面·督察风险',risk]);
+  const unemp=Math.max(0,(s.unemployment||0)-8)*0.8;
+  if(unemp>0) out.push(['负面·失业率',unemp]);
+  const land=Math.max(0,(s.landDependence||0)-30)*0.25;
+  if(land>0) out.push(['负面·土地财政依赖',land]);
+  return out;
+}
 function reviewScore(s=state){
-  // GDP 占晋升评分的最大单项权重（35%），其余为政绩、幸福、声望、治安、医疗、教育、廉洁
-  return Math.round(
-    gdpScoreOf(s)*0.35 + (s.merit||0)*0.18 + (s.happiness||0)*0.14 + (s.reputation||0)*0.14
-    + (s.publicSafety||0)*0.05 + (s.healthcare||0)*0.05 + (s.education||0)*0.05 + (100-(s.corruption||0))*0.04
-  );
+  // GDP 占晋升评分的最大单项权重（35%），另对腐败、督察风险、失业率、土地财政依赖扣分
+  const base=gdpScoreOf(s)*0.35 + (s.merit||0)*0.18 + (s.happiness||0)*0.14 + (s.reputation||0)*0.14
+    + (s.publicSafety||0)*0.05 + (s.healthcare||0)*0.05 + (s.education||0)*0.05 + (100-(s.corruption||0))*0.04;
+  const penalty=scorePenalties(s).reduce((a,x)=>a+x[1],0);
+  return Math.round(clamp(base-penalty,0,100));
 }
 function surveyCost(){ return [15,30,50,100,200][state.rank||0]||15; }
 function subsidyCost(){ return [80,150,300,600,1200][state.rank||0]||80; }
@@ -4280,7 +4292,7 @@ function showPromotionModal(rIdx){
 
 // ===== 省级治理与国家级治理扩展 =====
 function scoreContributions(s=state){
-  return [
+  const rows=[
     ['GDP',gdpScoreOf(s)*0.35,35],
     ['政绩',(s.merit||0)*0.18,18],
     ['幸福度',(s.happiness||0)*0.14,14],
@@ -4290,6 +4302,8 @@ function scoreContributions(s=state){
     ['教育',(s.education||0)*0.05,5],
     ['廉洁',(100-(s.corruption||0))*0.04,4]
   ];
+  scorePenalties(s).forEach(([label,val])=>rows.push([label,-val,0]));
+  return rows;
 }
 function renderScoreDiagnosis(need){
   const rows=scoreContributions();
@@ -4299,9 +4313,9 @@ function renderScoreDiagnosis(need){
   const msg=need>0
     ? (gap>0?`当前 ${total} 分，距 ${need} 分还差约 ${gap} 分；优先补短板：${sorted.map(r=>`${r[0]}（失 ${(r[2]-r[1]).toFixed(1)} 分）`).join('、')}`:`当前 ${total} 分，已达到 ${need} 分门槛，继续保持。`)
     : `当前综合得分 ${total} 分，年度考核分会计入任期平均分；优先补短板：${sorted.map(r=>`${r[0]}（失 ${(r[2]-r[1]).toFixed(1)} 分）`).join('、')}`;
-  return `<div class="chips">${rows.map(r=>`<span class="chip">${r[0]} ${r[1].toFixed(1)}/${r[2]}</span>`).join('')}</div>
+  return `<div class="chips">${rows.map(r=>`<span class="chip ${r[1]<0?'red':''}">${r[0]} ${r[2]>0?`${r[1].toFixed(1)}/${r[2]}`:`${r[1].toFixed(1)}`}</span>`).join('')}</div>
   <div class="small muted" style="margin-top:6px">${msg}</div>
-  <div class="small muted" style="margin-top:3px">GDP 目标 ${fmt(gdpTargetForRank(state))} 亿元（当前 ${fmt(state.gdp)} 亿元，GDP 占晋升评分 35%）；评分结构：GDP 35% · 政绩18% · 幸福14% · 声望14% · 治安5% · 医疗5% · 教育5% · 廉洁4%。</div>`;
+  <div class="small muted" style="margin-top:3px">GDP 目标 ${fmt(gdpTargetForRank(state))} 亿元（当前 ${fmt(state.gdp)} 亿元，GDP 占 35%）；正向：政绩18% · 幸福14% · 声望14% · 治安5% · 医疗5% · 教育5% · 廉洁4%；负面另扣：腐败度（>25）、督察风险（>30）、失业率（>8%）、土地财政依赖（>30）。</div>`;
 }
 function provinceRiskItems(){
   const s=state;
@@ -5457,6 +5471,7 @@ function renderRank(){
         <span class="chip ${score>=need?'green':'amber'}">${rank<RANKS.length-1?`晋升门槛 ${need} 分`:'已至最高职级'}</span>
       </div>
       <div class="small muted" style="margin-top:8px">${rank<RANKS.length-1?`下次考核还有 ${Math.max(0,state.nextReview-state.turn)} 个月；最低任职 ${minTenureMonths(rank)/12} 年，已任 ${Math.max(0,(state.turn||0)-(state.rankStartTurn||0))} 个月；达到 ${need} 分晋升${esc(next.role)}。`:`总书记每 5 年换届选举，每 12 个月中央年度考核。`}</div>
+      ${rank<3?renderScoreDiagnosis(need):''}
     </div>
     ${stageCards}
     ${unitsCard}
@@ -6587,7 +6602,7 @@ function renderCareer(){
         · 主动召开常委会时，常委有随机概率在会上提出建议；可花少量资金进行会前沟通，提高下次议题表决通过率。<br>
         · 财政新增公务员工资（约占收入 6%）、公共设施维护、随人口和经济发展浮动的公共民生支出；各级别总体仍保持财政充足。<br>
         · 科级/市级/省级/国家级在建工程上限分别为 8 / 12 / 16 / 21 项（县级市与地级市均为 12 项）；同类工程重复建设收益递减，工程与重大战略造价随经济体量增长。<br>
-        · 晋升门槛为 85 / 88 / 90 / 95；晋升评分中 GDP 占 35%（各级目标 25 / 60 / 150 / 1200 / 18000 亿元，按级别折算 0–100 分），其余为政绩、幸福、声望、治安、医疗、教育与廉洁；最低任职年限分别为 2 / 2 / 3 / 3 年（县委书记→县级市 2 年、县级市→地级市 2 年、地级市→省委 3 年、省委→总书记 3 年），每级任职满最低年限后才进入晋升考察，未通过半年后复考。<br>
+        · 晋升门槛为 85 / 88 / 90 / 95；晋升评分中 GDP 占 35%（各级目标 20 / 50 / 125 / 1000 / 15000 亿元，按级别折算 0–100 分），其余为政绩、幸福、声望、治安、医疗、教育与廉洁；腐败度超过25、督察风险超过30、失业率超过8%、土地财政依赖超过30会另行扣分；最低任职年限分别为 2 / 2 / 3 / 3 年（县委书记→县级市 2 年、县级市→地级市 2 年、地级市→省委 3 年、省委→总书记 3 年），每级任职满最低年限后才进入晋升考察，未通过半年后复考。<br>
         · 李曦初始年龄 32 岁，每年生日年龄 +1；年满 60 岁会弹出选择，可以办理退休并查看历史评价，或继续履职（超龄履职后也可在仕途档案申请退休）。<br>
         · 省委书记阶段新增：全省地市板块、5 种省域发展路线、赴中央部委对接、国家级试点/平台申报（国家级新区、共同富裕、生态文明、科创、乡村振兴）、省级风险清单和 6 个省级事件，帮助冲刺 95 分。<br>
         · 总书记阶段新增：5 年任期和全国人大换届选举，任期平均年度考核分决定连任概率；12 个国务院部委、8 个国家大区、6 项国家级宏观政策、五年规划 6 大目标、多边外交峰会、国家风险仪表和 7 个国家级事件；还包含历史评价。<br>
